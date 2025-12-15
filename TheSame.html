@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pytania</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    height: 100vh;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.card {
+    background: white;
+    width: 90%;
+    max-width: 400px;
+    border-radius: 20px;
+    padding: 25px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    text-align: center;
+}
+
+h1 {
+    margin-top: 0;
+}
+
+#counter {
+    font-size: 14px;
+    color: #666;
+}
+
+#question {
+    font-size: 22px;
+    margin: 25px 0;
+    min-height: 60px;
+}
+
+#timer {
+    font-size: 28px;
+    margin-bottom: 15px;
+}
+
+.red {
+    color: red;
+    animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+}
+
+.buttons {
+    display: flex;
+    gap: 10px;
+}
+
+button {
+    flex: 1;
+    font-size: 18px;
+    padding: 12px;
+    border: none;
+    border-radius: 12px;
+    background: #667eea;
+    color: white;
+}
+
+.secondary {
+    background: #aaa;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+    <h1>QUIZ</h1>
+    <div id="counter">0 / 0</div>
+    <div id="question">Kliknij DALEJ</div>
+    <div id="timer">30</div>
+
+    <div class="buttons">
+        <button class="secondary" onclick="prevQuestion()">WSTECZ</button>
+        <button onclick="nextQuestion()">DALEJ</button>
+    </div>
+</div>
+
+<script>
+let questions = [
+    "Podaj miasto w województwie Lubuskim",
+    "Wymień kraj zaczynający się na literę P",
+    "Podaj rodzaj kawy",
+    "Podaj przyprawę",
+    "Podaj grę dostępną na PlayStation 5",
+"Podaj element wyposażenia siłowni",
+"Postać z Stranger Things",
+"Podaj znaną aplikację bankową",
+"Aplikacja do streamowania gier",
+"Aplikacja dostępna na telefonie",
+"Podaj film Świąteczny",
+"Podaj inna/dostępną nazwe na pieniądze",
+"Podaj film/bajkę w której występują smoki",
+"Podaj serial, który ma więcej niż 6 sezonów",
+"Podaj języki programowania",
+"Podaj deser na ciepło",
+"Wymień święto, wolne od pracy",
+"Film, w którym grał Leonardo DiCaprio",
+"Co warto zjeść będąc we Włoszech",
+"Film dostępny na platformie Netflix",
+"Wymień superbohatera",
+"Wymień postać, która jest złoczyńcą ODPOWIEDŹ: Artur odpada!",
+"Podaj rodzaj sera",
+"Podaj aplikacje do nawigacji",
+"Co warto sprawdzić przed kupnem używanego auta",
+"Wymień hiszpański klub piłkarski",
+"Wymień Polskiego sportowca",
+"Dyscyplina sportu w której jest piłka",
+"Miasto w Polsce na literę Ł",
+"Wymień markę samochodową",
+"Podaj rodzaj waluty",
+"Podaj popularny podcast",
+"Podaj wykonwacę hip-hopowego",
+"Wymień polski zespół muzyczny",
+"Podaj youtubera, który ma powyżej 1.5mln subów",
+"Wymień wokalistę spotify, który ma powyżej 40mln słuchaczy w miesiącu",
+"Wymień stan w Ameryce",
+"Wymień utwór Ed Sheeran",
+"Wymień zagranicznego wokalistę, który w roku 2025 koncertował w Polsce",
+"Zwierzę na litere W",
+"Wymień imię męskie na literę D",
+"Wymień utwór, który ma powyżej 1 mld na youtube",
+"Podaj nazwę supermarketu",
+"Podaj szczyt górski powyżej 1500m n.p.m w Polsce",
+"Wymień zespół z Formuły 1",
+"Wymień klub żużlowy z Ekstraligi",
+"Wymień zawodnika żużlowego, który jeździł w więcej niż 2 drużynach",
+"Wymień imie jednego z uczestników gry (nie można na siebie)",
+"Wymień członka z zespołu Team Wolnych Ludzi",
+
+    "Wymień zwierzę na literę K"
+    // dodaj do 100
+];
+
+const totalQuestions = questions.length;
+
+let history = [];
+let future = [];
+let timer;
+let timeLeft = 30;
+let shownCount = 0;
+
+/* 🔊 AUDIO */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+/* pik – ostatnie 5 sekund */
+function beep() {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = 900;
+    gain.gain.value = 0.1;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.12);
+}
+
+/* 🔔 GONG – koniec czasu */
+function gong() {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + 1);
+
+    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.2);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start();
+    osc.stop(audioCtx.currentTime + 1.3);
+}
+
+function updateCounter() {
+    document.getElementById("counter").innerText =
+        shownCount + " / " + totalQuestions;
+}
+
+function startTimer() {
+    clearInterval(timer);
+    timeLeft = 30;
+    updateTimer();
+
+    timer = setInterval(() => {
+        timeLeft--;
+        updateTimer();
+
+        if (timeLeft <= 5 && timeLeft > 0) {
+            beep();
+        }
+
+        if (timeLeft === 0) {
+            clearInterval(timer);
+            gong();
+            document.getElementById("question").innerText = "KONIEC CZASU";
+        }
+    }, 1000);
+}
+
+function updateTimer() {
+    const t = document.getElementById("timer");
+    t.innerText = timeLeft;
+
+    if (timeLeft <= 5) {
+        t.classList.add("red");
+    } else {
+        t.classList.remove("red");
+    }
+}
+
+function nextQuestion() {
+    clearInterval(timer);
+    document.getElementById("timer").classList.remove("red");
+
+    let q;
+
+    if (future.length > 0) {
+        q = future.pop();
+    } else {
+        if (questions.length === 0) {
+            document.getElementById("question").innerText = "BRAK PYTAŃ";
+            return;
+        }
+        let index = Math.floor(Math.random() * questions.length);
+        q = questions.splice(index, 1)[0];
+        shownCount++;
+        updateCounter();
+    }
+
+    history.push(q);
+    document.getElementById("question").innerText = q;
+    startTimer();
+}
+
+function prevQuestion() {
+    if (history.length <= 1) return;
+
+    clearInterval(timer);
+    document.getElementById("timer").classList.remove("red");
+
+    future.push(history.pop());
+    document.getElementById("question").innerText =
+        history[history.length - 1];
+
+    startTimer();
+}
+
+updateCounter();
+</script>
+
+
+</body>
+</html>
